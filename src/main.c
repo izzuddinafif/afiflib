@@ -1,3 +1,4 @@
+#include "types.h"
 #include <errno.h>
 #include <netinet/in.h>
 #include <netinet/ip.h>
@@ -16,9 +17,8 @@ int main() {
   // when running tests.
   printf("Logs from your program will appear here!\n");
 
-  // Uncomment the code below to pass the first stage
-
-  int server_fd, client_addr_len;
+  i32 server_fd;
+  socklen_t client_addr_len;
   struct sockaddr_in client_addr;
 
   server_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -29,8 +29,8 @@ int main() {
 
   // Since the tester restarts your program quite often, setting SO_REUSEADDR
   // ensures that we don't run into 'Address already in use' errors
-  int reuse = 1;
-  if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) <
+  i32 reuse = 1;
+  if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof reuse) <
       0) {
     printf("SO_REUSEADDR failed: %s \n", strerror(errno));
     return 1;
@@ -42,7 +42,7 @@ int main() {
       .sin_addr = {htonl(INADDR_ANY)},
   };
 
-  if (bind(server_fd, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) != 0) {
+  if (bind(server_fd, (struct sockaddr *)&serv_addr, sizeof serv_addr) != 0) {
     printf("Bind failed: %s \n", strerror(errno));
     return 1;
   }
@@ -54,11 +54,33 @@ int main() {
   }
 
   printf("Waiting for a client to connect...\n");
-  client_addr_len = sizeof(client_addr);
+  client_addr_len = sizeof client_addr;
 
-  accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
+  i32 client_fd;
+  client_fd =
+      accept(server_fd, (struct sockaddr *)&client_addr, &client_addr_len);
+
   printf("Client connected\n");
-
+  char buffer[1024];
+  ssize_t bytes_read = recv(client_fd, buffer, sizeof buffer, 0);
+  if (bytes_read == -1) {
+    printf("failed to read from socket: %s\n", strerror(errno));
+  } else {
+    printf("received %zd bytes: %.*s\n", bytes_read, (int)bytes_read, buffer);
+  }
+  if (bytes_read > 0) {
+    if (strncmp(buffer, "PING\r\n", 6) == 0) {
+      printf("Received PING command\n");
+      const char *response = "+PONG\r\n";
+      ssize_t bytes_sent = send(client_fd, response, strlen(response), 0);
+      if (bytes_sent == -1) {
+        printf("failed to send response: %s\n", strerror(errno));
+      } else {
+        printf("sent %zd bytes: %s\n", bytes_sent, response);
+      }
+    }
+  }
+  close(client_fd);
   close(server_fd);
 
   return 0;
