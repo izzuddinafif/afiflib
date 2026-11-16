@@ -1,0 +1,3 @@
+[submodule "vendor/afiflib"]
+	path = vendor/afiflib
+	url = https://github.com/izzuddinafif/afiflib.git
